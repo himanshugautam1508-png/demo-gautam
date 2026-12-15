@@ -184,13 +184,32 @@ $("#showSignup").addEventListener("click",()=>{$("#loginForm").hidden=true;$("#s
 $("#showLogin").addEventListener("click",()=>{$("#signupForm").hidden=true;$("#loginForm").hidden=false;$("#authNotice").style.display="none";});
 $("#loginForm").addEventListener("submit",async e=>{
   e.preventDefault();const button=e.submitter;button.disabled=true;button.textContent="Signing in...";
-  try{const r=await fetch("/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("#loginEmail").value,password:$("#loginPassword").value})});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.message||"Sign in failed.");await loadState();}
-  catch(err){showAuthGate(err.message);}finally{button.disabled=false;button.textContent="Sign in";}
+  try{await authRequest("/auth/login",{email:$("#loginEmail").value,password:$("#loginPassword").value});await loadState();}
+  catch(err){showAuthGate(err.message||"Sign in failed. Please try again.");}
+  finally{button.disabled=false;button.textContent="Sign in";}
 });
+async function authRequest(path,payload) {
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),18000);
+  try {
+    const response=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal:controller.signal});
+    let data={};try{data=await response.json();}catch{}
+    if(!response.ok||!data.ok) throw new Error(data.message||("Request failed ("+response.status+"). Please try again."));
+    return data;
+  } catch(err) {
+    if(err.name==="AbortError") throw new Error("The request took too long. Please check your connection and try again.");
+    throw err;
+  } finally {clearTimeout(timeout);}
+}
 $("#signupForm").addEventListener("submit",async e=>{
   e.preventDefault();const button=e.submitter;button.disabled=true;button.textContent="Creating account...";
-  try{const r=await fetch("/auth/signup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:$("#signupName").value,email:$("#signupEmail").value,password:$("#signupPassword").value})});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.message||"Sign up failed.");if(d.needs_signin){$("#signupForm").hidden=true;$("#loginForm").hidden=false;showAuthGate(d.message);return;}await loadState();}
-  catch(err){showAuthGate(err.message);}finally{button.disabled=false;button.textContent="Create account";}
+  $("#authNotice").style.display="none";
+  try {
+    const d=await authRequest("/auth/signup",{name:$("#signupName").value,email:$("#signupEmail").value,password:$("#signupPassword").value});
+    if(d.needs_signin){$("#signupForm").hidden=true;$("#loginForm").hidden=false;showAuthGate(d.message);return;}
+    await loadState();
+  } catch(err) {showAuthGate(err.message||"Could not create account. Please try again.");}
+  finally {button.disabled=false;button.textContent="Create account";}
 });
 $("#logoutBtn").addEventListener("click",async()=>{await fetch("/auth/logout",{method:"POST"});state=null;showAuthGate("You have signed out.");});
 loadState().catch(e=>showAuthGate("Could not load SkillSwap. Please refresh the page."));

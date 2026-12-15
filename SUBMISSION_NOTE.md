@@ -4,29 +4,29 @@
 
 ## Completed features
 
-- Responsive SkillSwap interface with Marketplace, Wallet, My Sessions and Mentor Desk.
-- Five fictional demo members with member switching and 10 starting credits each.
-- Marketplace search, category/level filters, combined sorting, ratings, open-slot counts and Fully Booked handling.
-- Centralized booking validation: insufficient credits, own offer, past/taken slot, three-active-booking limit and overlapping sessions.
-- Ledger-derived wallet balance with booking debits, cancellation refunds, mentor earnings and reconciliation display.
-- Cancellation rules: full refund at least two hours before start; 50% rounded down inside two hours.
-- Mentor completion only at/after session start, with one-time earning.
-- One 1–5 learner rating per completed booking.
-- Offer creation with field, duration, cost, future-slot and overlap validation.
-- SQLite persistence, Reset Demo, CSV ledger export and demo time controls.
-- Roll number displayed in the header on every view.
+- Public responsive application; opens without sign-in.
+- Five fictional demo members with a header dropdown to switch learner/mentor identity; each starts with 10 credits.
+- Marketplace with 14 offers, search, category/level filters, combined sorting, ratings, open-slot counts and Fully Booked handling.
+- Booking validation for insufficient credits, own offer, past/taken slot, three-active-booking limit and overlapping sessions.
+- Booking confirmation with unique ID and immediate ledger debit.
+- Ledger-derived wallet balance, refunds, mentor earnings and reconciliation.
+- Full refund at least two hours before a session; 50% refund inside two hours, rounded down; cancelled slots reopen.
+- Mentor completion only at/after session start, with one-time credit earning.
+- One 1–5 rating per completed booking; offer average updates.
+- Offer creation validation, bookings sorted by start time, and persistence across refresh.
+- Demo time-adjustment controls for full-refund, half-refund and completion demonstrations.
+- Reset Demo control restores original sample data.
+- Roll number 2601030103 displayed on the landing page/header and footer.
+- CSV ledger export.
 
 ## AI tools used
 
 - ChatGPT (OpenAI): project planning, code generation, validation logic review and documentation drafting.
 
-## Known issues / limitations
+## Demo notes
 
-- No authentication; the member dropdown is for assessment demonstration only.
-- Hosted SQLite needs persistent disk configuration. Free/ephemeral hosting may reset database files.
-- For production multi-instance deployment, migrate SQLite to PostgreSQL.
-- Demo time controls modify stored slot times by design. Reset Demo restores the seed data.
+Use the **Demo member** dropdown to switch between Aarav, Priya, Rohan, Meera and Kabir. For the refund and completion scenarios, open Mentor Desk and use the time-adjustment buttons on a booked session, then switch to the learner to cancel or back to the mentor to complete it. Use Reset demo only when you want to restore all shared sample data.
 
-## Deployment
+## Known limitation
 
-Recommended host: Vercel (Flask/Python runtime). The project is configured for Vercel; SQLite data in `/tmp` is temporary and may reset between serverless instances. Follow `README.md` and verify the live URL.
+This is an assessment demo using fictional shared demo identities, not a production authentication system. Anyone with the public URL can switch members and perform demo actions. Reset demo resets shared data for all visitors.

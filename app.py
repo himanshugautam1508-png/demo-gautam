@@ -106,7 +106,7 @@ def api_book():
 def api_cancel():
     data = request.get_json(silent=True) or {}
     with closing(db()) as conn:
-        result = cancel_booking(conn, str(g.auth_user["id"]), data.get("booking_id"))
+        result = cancel_booking(conn, g.member_id, data.get("booking_id"))
         return jsonify(result), (200 if result["ok"] else 400)
 
 
@@ -114,7 +114,7 @@ def api_cancel():
 def api_complete():
     data = request.get_json(silent=True) or {}
     with closing(db()) as conn:
-        result = complete_booking(conn, str(g.auth_user["id"]), data.get("booking_id"))
+        result = complete_booking(conn, g.member_id, data.get("booking_id"))
         return jsonify(result), (200 if result["ok"] else 400)
 
 
@@ -122,7 +122,7 @@ def api_complete():
 def api_rate():
     data = request.get_json(silent=True) or {}
     with closing(db()) as conn:
-        result = rate_booking(conn, str(g.auth_user["id"]), data.get("booking_id"), data.get("rating"))
+        result = rate_booking(conn, g.member_id, data.get("booking_id"), data.get("rating"))
         return jsonify(result), (200 if result["ok"] else 400)
 
 
@@ -130,7 +130,7 @@ def api_rate():
 def api_create_offer():
     data = request.get_json(silent=True) or {}
     with closing(db()) as conn:
-        result = create_offer(conn, str(g.auth_user["id"]), data)
+        result = create_offer(conn, g.member_id, data)
         return jsonify(result), (200 if result["ok"] else 400)
 
 

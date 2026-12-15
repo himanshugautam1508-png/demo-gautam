@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SkillSwap — Teach. Learn. Exchange.</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="{{ url_for('index',member=current.id) }}"><span class="brand-icon">S</span> SkillSwap</a>
+  <form action="{{ url_for('switch_member') }}" method="post" class="member-switch">
+    <label for="member">Demo member</label>
+    <select id="member" name="member" onchange="this.form.submit()">
+      {% for m in members %}<option value="{{m.id}}" {% if m.id==current.id %}selected{% endif %}>{{m.name}}</option>{% endfor %}
+    </select>
+  </form>
+</header>
+<main class="container">
+  <section class="hero">
+    <div><p class="eyebrow">PEER-TO-PEER LEARNING</p><h1>Trade skills.<br><span>Grow together.</span></h1>
+      <p>Teach what you know. Learn what you love. No money, just time credits.</p>
+      <a class="button light" href="#marketplace">Explore skills ↓</a></div>
+    <div class="hero-art"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="hero-emoji">🤝</div><div class="float-card">✨ Learn something new</div></div>
+  </section>
+  <div class="roll">Student Roll Number: <strong>REPLACE_WITH_YOUR_ROLL_NUMBER</strong></div>
+  {% with messages=get_flashed_messages(with_categories=true) %}
+    {% if messages %}<div class="alerts">{% for category,message in messages %}<div class="alert {{category}}">{{message}}</div>{% endfor %}</div>{% endif %}
+  {% endwith %}
+  <section class="stats">
+    <div class="stat"><span>👋</span><div><small>Welcome back</small><strong>{{current.name}}</strong></div></div>
+    <div class="stat"><span>🪙</span><div><small>Your credit balance</small><strong>{{wallet}} credits</strong></div></div>
+    <div class="stat"><span>📚</span><div><small>Skill offers</small><strong>{{offers|length}} shown</strong></div></div>
+  </section>
+  <nav class="tabs"><a href="#marketplace">Marketplace</a><a href="#wallet">Wallet</a><a href="#sessions">My Sessions</a><a href="#mentor">Mentor Desk</a></nav>
+  <section id="marketplace" class="section">
+    <div class="section-heading"><div><p class="eyebrow">FIND YOUR NEXT SKILL</p><h2>Skill marketplace</h2></div><span class="muted">One hour of teaching = credits to learn</span></div>
+    <form class="filters" method="get">
+      <input type="hidden" name="member" value="{{current.id}}">
+      <input name="q" value="{{q}}" placeholder="Search skills or mentors…">
+      <select name="category"><option value="">All categories</option>{% for c in categories %}<option {% if category==c %}selected{% endif %}>{{c}}</option>{% endfor %}</select>
+      <select name="level"><option value="">All levels</option>{% for l in ['Beginner','Intermediate','Advanced'] %}<option {% if level==l %}selected{% endif %}>{{l}}</option>{% endfor %}</select>
+      <select name="sort"><option value="rating" {% if sort=='rating' %}selected{% endif %}>Top rated</option><option value="cost" {% if sort=='cost' %}selected{% endif %}>Lowest credits</option><option value="title" {% if sort=='title' %}selected{% endif %}>Title A–Z</option></select>
+      <button class="button">Apply</button>
+    </form>
+    <div class="offer-grid">
+      {% for o in offers %}
+      <article class="offer-card">
+        <div class="offer-top"><span class="category">{{o.category}}</span><span class="level">{{o.level}}</span></div>
+        <h3>{{o.title}}</h3><p class="mentor">with {{o.mentor}}</p>
+        <div class="offer-meta"><span>⏱ {{o.duration}} min</span><span>⭐ {{'%.1f'|format(o.rating or 0)}} ({{o.rating_count}})</span></div>
+        <div class="offer-bottom"><div><strong>{{o.cost}} 🪙</strong><small>{{o.open_slots}} open slots</small></div>
+          {% if o.open_slots==0 %}<button class="button disabled" disabled>Fully booked</button>
+          {% elif o.mentor_id==current.id %}<button class="button disabled" disabled>Your offer</button>
+          {% else %}
+          <form method="post" action="{{url_for('book',slot_id=0)}}" class="book-form">
+            <input type="hidden" name="member_id" value="{{current.id}}">
+            <select name="slot_id" aria-label="Choose slot" required>
+              {% for s in [] %}<option>{{s}}</option>{% endfor %}
+            </select>
+          </form>
+          <form method="post" action="/book-slot-placeholder" class="slot-booker">
+            <input type="hidden" name="member_id" value="{{current.id}}">
+            <select name="slot_id" required>
+              {% for s in [] %}<option value="{{s.id}}">{{s.starts_at}}</option>{% endfor %}
+            </select>
+            <button class="button">Book</button>
+          </form>
+          {% endif %}
+        </div>
+      </article>
+      {% else %}<p class="empty">No offers match your search. Try changing your filters.</p>{% endfor %}
+    </div>
+  </section>
+  <section id="wallet" class="section">
+    <div class="section-heading"><div><p class="eyebrow">YOUR TIME CREDITS</p><h2>Credit wallet</h2></div><div class="balance-pill">🪙 {{wallet}} credits</div></div>
+    <div class="panel"><h3>Transaction history</h3>
+      {% for t in ledger %}<div class="ledger-row"><span class="ledger-icon">{% if t.amount>0 %}↗{% else %}↘{% endif %}</span><div class="grow"><strong>{{t.kind}}</strong><small>{{t.note}} · {{t.created_at[:16].replace('T',' ')}}</small></div><strong class="{% if t.amount>0 %}positive{% else %}negative{% endif %}">{{'%+d'|format(t.amount)}}</strong></div>{% else %}<p class="muted">No transactions yet.</p>{% endfor %}
+    </div>
+  </section>
+  <section id="sessions" class="section">
+    <div class="section-heading"><div><p class="eyebrow">KEEP TRACK</p><h2>My sessions</h2></div></div>
+    <div class="panel">
+      {% for s in sessions %}<div class="session-row"><div class="grow"><strong>{{s.title}}</strong><small>Booking #{{s.id}} · {{s.starts_at[:16].replace('T',' ')}} · {{s.cost}} credits</small><small>{% if s.learner_id==current.id %}Mentor: {{s.mentor_name}}{% else %}Learner: {{s.learner_name}}{% endif %}</small></div><span class="status {{s.status|lower}}">{{s.status}}</span>
+        {% if s.learner_id==current.id and s.status=='Booked' %}<form method="post" action="{{url_for('cancel',booking_id=s.id)}}"><input type="hidden" name="member_id" value="{{current.id}}"><button class="button danger">Cancel</button></form>{% endif %}
+        {% if s.learner_id==current.id and s.status=='Completed' and not s.rated %}<form method="post" action="{{url_for('rate',booking_id=s.id)}}" class="inline-form"><input type="hidden" name="member_id" value="{{current.id}}"><select name="score"><option value="5">5 ★</option><option value="4">4 ★</option><option value="3">3 ★</option><option value="2">2 ★</option><option value="1">1 ★</option></select><button class="button">Rate</button></form>{% endif %}
+      </div>{% else %}<p class="muted">Your booked sessions will appear here.</p>{% endfor %}
+    </div>
+  </section>
+  <section id="mentor" class="section">
+    <div class="section-heading"><div><p class="eyebrow">SHARE WHAT YOU KNOW</p><h2>Mentor desk</h2></div></div>
+    <div class="two-col">
+      <form class="panel form-panel" method="post" action="{{url_for('create_offer')}}">
+        <h3>Create a skill offer</h3><input type="hidden" name="member_id" value="{{current.id}}">
+        <label>Skill title<input name="title" required maxlength="80" placeholder="e.g. Python for beginners"></label>
+        <label>Category<input name="category" required placeholder="e.g. Programming"></label>
+        <div class="form-grid"><label>Level<select name="level"><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
+          <label>Duration<select name="duration"><option value="30">30 minutes</option><option value="60">60 minutes</option></select></label>
+          <label>Credit cost<select name="cost"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+          <label>First available slot<input type="datetime-local" name="starts_at" required></label></div>
+        <button class="button">Publish offer</button>
+      </form>
+      <div class="panel"><h3>Bookings on your offers</h3>{% for b in mentor_bookings %}<div class="ledger-row"><div class="grow"><strong>{{b.title}}</strong><small>{{b.learner_name}} · {{b.starts_at[:16].replace('T',' ')}}</small><small>#{{b.id}} · {{b.cost}} credits</small></div><span class="status {{b.status|lower}}">{{b.status}}</span>
+        {% if b.status=='Booked' %}<form method="post" action="{{url_for('complete',booking_id=b.id)}}"><input type="hidden" name="member_id" value="{{current.id}}"><button class="button">Complete</button></form>{% endif %}
+      </div>{% else %}<p class="muted">No learners have booked your offers yet.</p>{% endfor %}</div>
+    </div>
+  </section>
+  <footer><strong>SkillSwap</strong><span>Teach one hour. Learn one hour. Keep every credit honest.</span><form method="post" action="{{url_for('reset')}}" onsubmit="return confirm('Reset all demo data?')"><button class="text-button">Reset demo data</button></form></footer>
+</main>
+<script>
+document.querySelectorAll('.slot-booker').forEach(form => {
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const slot = form.querySelector('[name="slot_id"]').value;
+    if (slot) {
+      const action = form.dataset.action;
+      form.action = '/book/' + slot;
+      form.submit();
+    }
+  });
+});
+</script>
+</body></html>

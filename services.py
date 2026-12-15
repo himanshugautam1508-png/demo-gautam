@@ -155,6 +155,17 @@ def _seed(conn):
                      (bid,oid,learner,score,iso(current)))
     conn.commit()
 
+def ensure_member(conn, member_id, name, email=None):
+    """Create a SkillSwap profile for a verified Neon Auth user."""
+    safe_name = (str(name or "").strip()[:80] or "SkillSwap member")
+    bio = "Verified SkillSwap member"
+    conn.execute(
+      "INSERT INTO members(id,name,bio) VALUES(?,?,?) ON CONFLICT(id) DO NOTHING",
+      (str(member_id), safe_name, bio)
+    )
+    conn.commit()
+
+
 def get_member_balance(conn, member_id):
     row = conn.execute("SELECT COALESCE(SUM(amount),0) AS total FROM ledger WHERE member_id=?",(member_id,)).fetchone()
     return STARTING_CREDITS + int(row["total"])

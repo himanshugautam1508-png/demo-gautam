@@ -78,8 +78,13 @@ function renderOfferCards() {
   grid.innerHTML = offers.map(o=>{
     const own = o.mentor_id===state.current_member.id;
     const full = o.open_slots===0;
+    const slotBadge = full
+      ? '<span class="pill red">Fully Booked</span>'
+      : own
+        ? '<span class="pill gold">Your offer</span>'
+        : `<span class="pill">${o.open_slots} open slot${o.open_slots===1?"":"s"}</span>`;
     return `<article class="offer-card">
-      <div class="offer-top"><span class="pill">${escapeHtml(o.category)}</span>${full?'<span class="pill red">Fully Booked</span>':own?'<span class="pill gold">Your offer</span>':'<span class="pill">${o.open_slots} open slot${o.open_slots===1?"":"s"}</span>'}</div>
+      <div class="offer-top"><span class="pill">${escapeHtml(o.category)}</span>${slotBadge}</div>
       <h3>${escapeHtml(o.title)}</h3><div class="mentor-name">Mentor · ${escapeHtml(o.mentor_name)}</div>
       <div class="offer-meta"><span>${escapeHtml(o.level)}</span><span>${o.duration} min</span><span>★ ${o.avg_rating?Number(o.avg_rating).toFixed(1):"New"} (${o.rating_count})</span></div>
       <div class="offer-bottom"><div class="cost">${o.cost} <small>credits / session</small></div><button class="btn ${own||full?"btn-outline":"btn-primary"} btn-small" data-open-offer="${o.id}" ${full?"disabled":""}>${own?"Your offer":full?"Fully booked":"View slots"}</button></div>

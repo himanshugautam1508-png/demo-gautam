@@ -19,24 +19,17 @@ function notify(message, ok=true) {
 async function api(path, payload={}) {
   const response = await fetch(path, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const data = await response.json();
-  if (response.status===401) showAuthGate();
   if (!response.ok || !data.ok) throw new Error(data.message || "Something went wrong.");
   return data;
 }
-function showAuthGate(message="") {
-  $("#authGate").hidden=false; $("#appHeader").hidden=true; $("#appMain").hidden=true;
-  if(message){const n=$("#authNotice");n.textContent=message;n.style.display="block";}
-}
-function showApp() { $("#authGate").hidden=true; $("#appHeader").hidden=false; $("#appMain").hidden=false; }
 async function loadState() {
   const response=await fetch("/api/state");
-  if(response.status===401){state=null;showAuthGate();return;}
   if(!response.ok) throw new Error("Could not load SkillSwap.");
-  state=await response.json(); showApp(); render();
+  state=await response.json(); render();
 }
 function render() {
   if (!state) return;
-  $("#headerMemberName").textContent = state.current_member.name;
+  if ($("#headerMemberName")) $("#headerMemberName").textContent = state.current_member.name;
   $("#headerBalance").textContent = state.balance;
   $$(".tab").forEach(t => t.classList.toggle("active",t.dataset.view===currentView));
   const view = $("#view");
@@ -180,43 +173,4 @@ function exportCsv(){
 }
 
 $$(".tab").forEach(t=>t.addEventListener("click",()=>{currentView=t.dataset.view;selectedOffer=null;render();}));
-$("#showSignup").addEventListener("click",()=>{$("#loginForm").hidden=true;$("#signupForm").hidden=false;$("#authNotice").style.display="none";});
-$("#showLogin").addEventListener("click",()=>{$("#signupForm").hidden=true;$("#loginForm").hidden=false;$("#authNotice").style.display="none";});
-$("#loginForm").addEventListener("submit",async e=>{
-  e.preventDefault();const button=e.submitter;button.disabled=true;button.textContent="Signing in...";
-  try{await authRequest("/auth/login",{email:$("#loginEmail").value,password:$("#loginPassword").value});await loadState();}
-  catch(err){showAuthGate(err.message||"Sign in failed. Please try again.");}
-  finally{button.disabled=false;button.textContent="Sign in";}
-});
-async function authRequest(path,payload) {
-  const controller=new AbortController();
-  const timeout=setTimeout(()=>controller.abort(),18000);
-  try {
-    const response=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal:controller.signal});
-    let data={};try{data=await response.json();}catch{}
-    if(!response.ok||!data.ok) throw new Error(data.message||("Request failed ("+response.status+"). Please try again."));
-    return data;
-  } catch(err) {
-    if(err.name==="AbortError") throw new Error("The request took too long. Please check your connection and try again.");
-    throw err;
-  } finally {clearTimeout(timeout);}
-}
-$("#signupForm").addEventListener("submit",async e=>{
-  e.preventDefault();const button=e.submitter;button.disabled=true;button.textContent="Creating account...";
-  $("#authNotice").style.display="none";
-  try {
-    const d=await authRequest("/auth/signup",{name:$("#signupName").value,email:$("#signupEmail").value,password:$("#signupPassword").value});
-    if(d.needs_signin){$("#signupForm").hidden=true;$("#loginForm").hidden=false;showAuthGate(d.message);return;}
-    await loadState();
-  } catch(err) {
-    const message=err.message||"Could not create account. Please try again.";
-    if (/already exists|already registered|user already/i.test(message)) {
-      $("#loginEmail").value=$("#signupEmail").value.trim();
-      $("#signupForm").hidden=true; $("#loginForm").hidden=false;
-      showAuthGate("This email already has a SkillSwap account. Sign in below using the same email and the password you created.");
-    } else showAuthGate(message);
-  }
-  finally {button.disabled=false;button.textContent="Create account";}
-});
-$("#logoutBtn").addEventListener("click",async()=>{await fetch("/auth/logout",{method:"POST"});state=null;showAuthGate("You have signed out.");});
-loadState().catch(e=>showAuthGate("Could not load SkillSwap. Please refresh the page."));
+loadState().catch(e=>notify("Could not load SkillSwap. Please refresh the page.",false));

@@ -29,6 +29,11 @@ async function loadState() {
 }
 function render() {
   if (!state) return;
+  const savedFilters = currentView === "marketplace" ? {
+    category: $("#categoryFilter")?.value || "",
+    level: $("#levelFilter")?.value || "",
+    sort: $("#sortFilter")?.value || "default"
+  } : null;
   const memberSwitcher = $("#memberSwitcher");
   if (memberSwitcher) {
     memberSwitcher.innerHTML = state.members.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`).join("");
@@ -41,6 +46,11 @@ function render() {
   if (currentView==="wallet") view.innerHTML = renderWallet();
   if (currentView==="sessions") view.innerHTML = renderSessions();
   if (currentView==="mentor") view.innerHTML = renderMentor();
+  if (savedFilters && currentView==="marketplace") {
+    if ($("#categoryFilter")) $("#categoryFilter").value = savedFilters.category;
+    if ($("#levelFilter")) $("#levelFilter").value = savedFilters.level;
+    if ($("#sortFilter")) $("#sortFilter").value = savedFilters.sort;
+  }
   bindViewEvents();
 }
 function renderMarketplace() {
@@ -107,7 +117,7 @@ function renderSessions() {
 function renderMentor() {
   return `<div class="section-head"><div><h2>Mentor desk</h2><p>Create an offer and manage the sessions learners have booked with you.</p></div></div>
   <div class="panel"><h3 style="font:800 17px Manrope;margin:0 0 16px">Create a skill offer</h3>
-    <form id="offerForm"><div class="form-grid">
+    <form id="offerForm" novalidate><div class="form-grid">
       <div class="field full"><label for="offerTitle">Skill title *</label><input id="offerTitle" required maxlength="80" placeholder="e.g. Intro to Python"></div>
       <div class="field"><label for="offerCategory">Category *</label><select id="offerCategory" required><option value="">Choose category</option>${["Programming","Languages","Music","Design","Academics","Business","Career","Other"].map(x=>`<option>${x}</option>`).join("")}</select></div>
       <div class="field"><label for="offerLevel">Level *</label><select id="offerLevel" required><option value="">Choose level</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></div>
@@ -168,19 +178,21 @@ function openOffer(id) {
   const offer=state.offers.find(o=>o.id===id); if(!offer)return;
   selectedOffer=id;
   const modal=$("#slotModal"); modal.classList.remove("hidden");
+  const ownOffer = offer.mentor_id===state.current_member.id;
   modal.innerHTML=`<div class="section-head"><div><h3 style="margin:0;font:800 18px Manrope">${escapeHtml(offer.title)} · Time slots</h3><p>${escapeHtml(offer.mentor_name)} · ${offer.duration} min · ${offer.cost} credits</p></div><button id="closeSlots" class="btn btn-outline btn-small">Close</button></div>
-  <div class="slot-list">${offer.slots.map(s=>`<div class="slot-row"><div><b>${dateTime(s.start_at)}</b><small>${s.status==="available"?"Available to book":s.status==="taken"?"Already taken":"Past slot"}</small></div><div style="display:flex;align-items:center;gap:12px"><span class="slot-status ${s.status}">${s.status}</span><button class="btn btn-primary btn-small" data-book="${s.id}" ${s.status!=="available"||offer.mentor_id===state.current_member.id?"disabled":""}>Book slot</button></div></div>`).join("")}</div>`;
+  ${ownOffer?'<p class="hint" role="status">This is your own offer — members cannot book their own offers.</p>':""}
+  <div class="slot-list">${offer.slots.map(s=>`<div class="slot-row"><div><b>${dateTime(s.start_at)}</b><small>${s.status==="available"?"Available to book":s.status==="taken"?"Already taken":"Past slot"}</small></div><div style="display:flex;align-items:center;gap:12px"><span class="slot-status ${s.status}">${s.status}</span><button class="btn btn-primary btn-small" data-book="${s.id}" ${s.status!=="available"?"disabled":""}>Book slot</button></div></div>`).join("")}</div>`;
   $("#closeSlots").addEventListener("click",()=>modal.classList.add("hidden"));
   $$("[data-book]",modal).forEach(b=>b.addEventListener("click",()=>book(b.dataset.book)));
   modal.scrollIntoView({behavior:"smooth",block:"nearest"});
 }
 async function refreshAndNotify(message){await loadState();notify(message,true);}
-async function book(slotId){try{const r=await api("/api/book",{member_id:state.current_member.id,slot_id:slotId});await loadState();notify(r.message,true);}catch(e){notify(e.message,false);await loadState();}}
+async function book(slotId){try{const r=await api("/api/book",{member_id:state.current_member.id,slot_id:slotId});await loadState();notify(r.message,true);}catch(e){const message=e.message;await loadState();if(selectedOffer)openOffer(selectedOffer);notify(message,false);}}
 async function cancel(id){
   const s=state.my_sessions.find(x=>x.id===id); if(!s)return;
   const hours=(new Date(s.start_at)-Date.now())/3600000;
   const refund=hours>=2?s.cost:Math.floor(s.cost/2);
-  if(!confirm(`Cancel ${s.skill}?\nExpected refund: ${refund} credit(s).\n${hours>=2?"You are at least 2 hours before the session.":"Less than 2 hours remain; 50% refund rounded down."}`))return;
+  if(hours>0 && !confirm(`Cancel ${s.skill}?\nExpected refund: ${refund} credit(s).\n${hours>=2?"You are at least 2 hours before the session.":"Less than 2 hours remain; 50% refund rounded down."}`))return;
   try{const r=await api("/api/cancel",{member_id:state.current_member.id,booking_id:id});await loadState();notify(r.message,true);}catch(e){notify(e.message,false);await loadState();}
 }
 async function complete(id){try{const r=await api("/api/complete",{member_id:state.current_member.id,booking_id:id});await loadState();notify(r.message,true);}catch(e){notify(e.message,false);await loadState();}}
@@ -189,7 +201,7 @@ async function shiftTime(id,hours){try{const r=await api("/api/demo/shift",{memb
 async function submitOffer(e){
   e.preventDefault();
   const slots=$$(".offer-slot").map(x=>x.value).filter(Boolean);
-  const data={member_id:state.current_member.id,title:$("#offerTitle").value,category:$("#offerCategory").value,level:$("#offerLevel").value,duration:$("#offerDuration").value,cost:$("#offerCost").value,slots};
+  const data={member_id:state.current_member.id,title:$("#offerTitle").value,category:$("#offerCategory").value,level:$("#offerLevel").value,duration:$("#offerDuration").value,cost:$("#offerCost").value,slots:slots.map(value=>new Date(value).toISOString())};
   try{const r=await api("/api/offers",data);await loadState();notify(r.message,true);}catch(err){notify(err.message,false);}
 }
 function exportCsv(){

@@ -43,8 +43,16 @@ NEON_AUTH_BASE_URL = os.environ.get("NEON_AUTH_BASE_URL", "").rstrip("/")
 
 
 def _auth_headers():
-    origin = request.host_url.rstrip("/")
-    return {"Origin": origin, "Referer": request.url}
+    origin = os.environ.get("APP_ORIGIN", request.host_url.rstrip("/")).rstrip("/")
+    return {"Origin": origin, "Referer": f"{origin}/"}
+
+def _friendly_auth_error(payload):
+    if isinstance(payload, dict):
+        raw = str(payload.get("message") or payload.get("error") or "")
+        if "invalid origin" in raw.lower() or "invalid_origin" in raw.lower():
+            return "This website domain is not yet approved in Neon Auth. Add https://skillswap-peer-skill-exchange-time.vercel.app under Neon Console → Auth → Configuration → Domains, then try again."
+        return raw or "Could not complete authentication. Please try again."
+    return "Could not complete authentication. Please try again."
 
 
 def _extract_auth_cookie(response):
@@ -132,9 +140,9 @@ def auth_signup():
     if not upstream.ok:
         try:
             payload = upstream.json()
-            message = payload.get("message") or payload.get("error") or "Could not create account."
+            message = _friendly_auth_error(payload)
         except Exception:
-            message = "Could not create account."
+            message = "Could not create account. Please try again."
         return jsonify({"ok": False, "message": message}), upstream.status_code
     return _complete_auth(upstream)
 
@@ -155,7 +163,7 @@ def auth_login():
     if not upstream.ok:
         try:
             payload = upstream.json()
-            message = payload.get("message") or payload.get("error") or "Email or password is incorrect."
+            message = _friendly_auth_error(payload) or "Email or password is incorrect."
         except Exception:
             message = "Email or password is incorrect."
         return jsonify({"ok": False, "message": message}), upstream.status_code

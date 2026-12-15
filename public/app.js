@@ -128,7 +128,8 @@ function bindViewEvents() {
   }
   $("#exportCsv")?.addEventListener("click",exportCsv);
   $("#offerForm")?.addEventListener("submit",submitOffer);
-  $("#memberSwitcher")?.addEventListener("change", async e => {
+  const memberSwitcher = $("#memberSwitcher");
+  if (memberSwitcher) memberSwitcher.onchange = async e => {
     try {
       await api("/api/member", {member_id:e.target.value});
       await loadState();
@@ -137,8 +138,9 @@ function bindViewEvents() {
       notify(err.message, false);
       await loadState();
     }
-  });
-  $("#resetDemo")?.addEventListener("click", async () => {
+  };
+  const resetButton = $("#resetDemo");
+  if (resetButton) resetButton.onclick = async () => {
     if (!confirm("Reset all demo members, bookings, offers, ratings and wallets to the original sample data? This cannot be undone.")) return;
     try {
       const r = await api("/api/reset");

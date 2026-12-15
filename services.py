@@ -124,7 +124,9 @@ def _seed(conn):
           (oid,mentor,title,category,level,duration,cost,iso(current))
         )
         # Deterministic relative slots: a close slot, a ~3h slot, and later slots.
-        offsets = [0.75, 3, 26, 50] if oid != "o14" else [28, 52, 76]
+        offsets = ([0.75, 3, 26, 50] if oid == "o12" else
+                   [28, 52, 76, 124] if oid == "o14" else
+                   [0.75, 3, 26, 74, 122, 150])
         for idx, hours in enumerate(offsets):
             start = current + timedelta(hours=hours, minutes=(idx * 15))
             end = start + timedelta(minutes=duration)
@@ -201,6 +203,8 @@ def get_state(conn, member_id):
       FROM offers o JOIN members m ON m.id=o.mentor_id ORDER BY o.title
     """):
         offer = dict(row)
+        if offer.get("avg_rating") is not None:
+            offer["avg_rating"] = round(float(offer["avg_rating"]), 2)
         slots = [dict(s) for s in conn.execute("SELECT * FROM slots WHERE offer_id=? ORDER BY start_at",(offer["id"],))]
         for slot in slots:
             slot["status"] = _slot_status(conn, slot)
@@ -326,11 +330,10 @@ def cancel_booking(conn, member_id, booking_id):
         refund = booking["cost"] if hours_left >= 2 else math.floor(booking["cost"]/2)
         created = iso(now_utc())
         conn.execute("UPDATE bookings SET status='Cancelled' WHERE id=?",(booking_id,))
-        if refund > 0:
-            conn.execute(
-              "INSERT INTO ledger(member_id,type,amount,booking_id,description,created_at) VALUES(?,?,?,?,?,?)",
-              (member_id,"Refund",refund,booking_id,f"Cancellation refund for {booking['title']}",created)
-            )
+        conn.execute(
+          "INSERT INTO ledger(member_id,type,amount,booking_id,description,created_at) VALUES(?,?,?,?,?,?)",
+          (member_id,"Refund",refund,booking_id,f"Cancellation refund for {booking['title']}",created)
+        )
         conn.commit()
         return result(True,f"Session cancelled. Refund: {refund} credits. The slot is available again.",
                       refund=refund,balance=get_member_balance(conn,member_id))

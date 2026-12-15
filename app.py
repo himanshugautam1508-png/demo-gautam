@@ -4,6 +4,12 @@ import os
 import sqlite3
 from contextlib import closing
 
+IS_POSTGRES = bool(os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL")) and bool(os.environ.get("VERCEL"))
+if IS_POSTGRES:
+    import psycopg
+    from psycopg.rows import dict_row
+    from db_compat import PostgresConnection
+
 from flask import Flask, jsonify, render_template, request
 
 from services import (
@@ -25,6 +31,13 @@ app.config["JSON_SORT_KEYS"] = False
 
 
 def db():
+    if IS_POSTGRES:
+        raw = psycopg.connect(
+            os.environ.get("DATABASE_URL") or os.environ["POSTGRES_URL"],
+            connect_timeout=10,
+            row_factory=dict_row,
+        )
+        return PostgresConnection(raw)
     conn = sqlite3.connect(DB_PATH, timeout=15)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
@@ -32,7 +45,7 @@ def db():
 
 
 with closing(db()) as conn:
-    init_db(conn)
+    init_db(conn, postgres=IS_POSTGRES)
     seed_demo_data(conn)
 
 

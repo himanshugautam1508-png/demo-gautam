@@ -2,105 +2,66 @@
 
 **Roll No:** 2601030103
 
-SkillSwap is a responsive peer-learning marketplace. Students publish skills, book one another's sessions, and exchange time credits instead of money.
+SkillSwap is a responsive peer-learning marketplace. Students publish skills, book sessions, and exchange time credits instead of money. It opens without sign-in and uses five fictional demo members so both learner and mentor workflows can be demonstrated.
 
-## Technology
+## Required modules
 
-- Python 3 + Flask for the web server and API
-- SQLite for persistent members, offers, slots, bookings, ratings and ledger entries
-- HTML, CSS and vanilla JavaScript for the frontend
-- No build step and no third-party frontend framework
+- Skill Marketplace: 14 sample offers, search, category and level filters, sorting, ratings, slot counts, and Fully Booked handling.
+- Credit Wallet: each demo member starts with 10 credits; the balance is calculated from the complete ledger.
+- Session Booking: one learner per slot, unique booking IDs, immediate debit, and validation for own offers, insufficient credits, taken/past slots, three active bookings, and overlapping sessions.
+- My Sessions: booking status, cancellation, refunds, and one rating after completion.
+- Mentor Desk: create offers, view bookings in start-time order, and complete sessions only at/after their start time.
+- Persistence: PostgreSQL is used on Vercel when DATABASE_URL or POSTGRES_URL is configured; local development uses SQLite.
 
-> This Python version uses SQLite for persistence rather than browser `localStorage`. The selected demo member is remembered in browser `localStorage`. SQLite is suitable for this single-instance assessment demo. For a multi-instance production deployment, use a managed PostgreSQL database and persistent secrets/storage configuration.
+## Demo usage (no sign-in)
 
-## Run locally
+Use the **Demo member** dropdown in the header to switch among Aarav, Priya, Rohan, Meera and Kabir. Each member has an independent 10-credit starting wallet and their own learner/mentor views. The selected member is remembered in the browser session.
 
-1. Install Python 3.10 or newer.
-2. Extract the project ZIP and open a terminal in the `skillswap_project` folder.
-3. Create and activate a virtual environment:
-
-   **macOS/Linux**
-   ```bash
-   python3 -m venv .venv
-   source .venv/bin/activate
-   ```
-
-   **Windows**
-   ```powershell
-   py -m venv .venv
-   .venv\Scripts\activate
-   ```
-
-4. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-5. Start the app:
-   ```bash
-   python app.py
-   ```
-6. Open http://127.0.0.1:5000
-
-The SQLite database `skillswap.db` is created automatically and seeded on first run.
-
-## Deploy on Vercel
-
-This project is configured for Vercel's Python/Flask runtime:
-
-- `app.py` exports the Flask application as `app`.
-- `pyproject.toml` sets the Python entrypoint to `app:app`.
-- Frontend assets live in `public/` so Vercel can serve them through its CDN.
-- On Vercel, the demo SQLite file is placed in `/tmp` because the deployment filesystem is not durable.
-
-Connect the GitHub repository to a Vercel project and deploy the `main` branch. The app can be used as an online demo, but **SQLite data is temporary on Vercel** and may reset when a serverless instance is replaced. Do not use this setup for real student accounts or long-term bookings. For durable multi-user data, migrate the database layer to managed PostgreSQL before production use.
-
-## Optional Render deployment
-
-`render.yaml` is included as an optional Render Blueprint configuration. For Render, use Python, `pip install -r requirements.txt`, and `gunicorn app:app`. Configure a persistent disk and set `SKILLSWAP_DB` to a path on that disk if demo data must survive restarts.
-
-## Other hosting platforms
-
-- **Netlify / GitHub Pages:** Static hosting alone cannot run this Flask backend. They require a backend migration or a separate hosted API.
-
-## Demo members
-
-Aarav, Priya, Rohan, Meera and Kabir. Each begins with 10 credits. Use the member dropdown in the header to test both learner and mentor workflows. All demo data is fictional.
+Use **Reset demo** to restore the original sample members, offers, bookings, ratings and balances. This resets shared demo data for everyone, so use it only when restarting the assessment demonstration.
 
 ## Business rules
 
 All business actions are centralized in `services.py`:
 
-- `book_slot()` checks ownership, slot availability/time, active booking limit, overlap and wallet balance before writing a booking and debit.
-- `cancel_booking()` allows cancellation only while Booked and applies full refund at least 2 hours before start, otherwise half rounded down.
-- `complete_booking()` allows mentor completion only at/after session start and awards credits exactly once.
-- `rate_booking()` allows one 1–5 rating only after completion.
-- `create_offer()` validates required fields and future non-overlapping slots.
-- `get_member_balance()` calculates balance as 10 + sum of ledger entries. No separate stored balance is maintained.
+- Booking validates ownership, slot availability and time, active booking limit, overlapping sessions, and wallet balance before recording the booking and debit.
+- Cancellation is allowed only while Booked and before the session starts. It refunds the full cost at least two hours before start, otherwise half rounded down; the cancelled slot becomes available again.
+- Mentor completion is allowed only at/after session start and awards the mentor once.
+- A learner can submit one rating from 1 to 5 after completion; the marketplace average updates.
+- Offer creation validates title, category, level, duration, cost and at least one future, non-overlapping slot.
+- Wallet balance is always 10 plus the sum of that member's ledger entries.
 
-## Manual self-test script
+## Demonstration scenarios
 
-Use **Reset Demo** before testing. Switch members from the header to act as learner or mentor. Seeded ratings and the fully booked Physics offer are provided.
+1. **Successful booking:** choose a learner with 10 credits and book a 3-credit slot. Balance becomes 7 and the ledger shows -3.
+2. **Own offer blocked:** select the offer's mentor and try to book their own offer.
+3. **Slot already taken:** book a slot as one member, switch to another member, and try the same slot.
+4. **Insufficient credits:** book two non-overlapping 3-credit sessions as one member (balance 4), then try a 5-credit offer.
+5. **Three-booking limit:** make three non-overlapping bookings as one learner and try a fourth.
+6. **Overlapping session:** book one slot and try another slot that overlaps it.
+7. **Past slot:** attempt a slot whose start time has passed; it is disabled in the picker and rejected by the API.
+8. **Full refund:** as the mentor, use **Set +5h (full refund)** on a learner booking; switch to the learner and cancel it.
+9. **50% refund:** as the mentor, use **Set +1h (half refund)**; switch to the learner and cancel. A 3-credit session refunds 1 credit.
+10. **Mentor earning:** as the mentor, use **Set -1h (completion)**, then click Mark completed. The mentor's wallet and ledger receive the session cost.
+11. **Rating once:** switch back to the learner, rate the completed session once, then verify a second rating is blocked.
+12. **Refresh persistence:** refresh the page and verify wallet balances, bookings, ratings, offers and ledger entries remain.
+13. **Reset:** use Reset demo only after finishing the demonstration to restore clean sample data.
 
-1. **Successful booking:** Select Aarav. Book an available 3-credit offer from another member. Wallet should become 7 and show a Booking entry of -3.
-2. **Insufficient credits:** Spend credits until a member has 4, then attempt a 5-credit session. It must be blocked with an insufficient-credit message.
-3. **Own offer:** Select Aarav and try to book Aarav's Python or Java offer. It must be blocked.
-4. **Taken slot:** Book a slot as one member, switch to another member and try the same slot. It must be blocked.
-5. **Three active bookings:** Book three non-overlapping future sessions as one learner, then try a fourth. It must be blocked.
-6. **Overlap:** Book one slot, then try another session whose time overlaps. The second booking must be blocked.
-7. **Full refund:** Book a session, switch to its mentor, use the DEMO control to set the session 5 hours ahead, switch back to the learner and cancel. Expected refund is the full cost.
-8. **Half refund:** Book a session, use the DEMO control to set it 1 hour ahead, then cancel as learner. A 3-credit session refunds 1 credit (floor of 1.5).
-9. **Completed cancellation:** Complete a session as mentor, then try to cancel it as learner. It must be rejected.
-10. **Completion before start:** On the mentor desk, try Mark completed while the session is in the future. It must be blocked. Use the DEMO control **Set 1h ago**, then complete it. Mentor wallet and ledger should increase by the session cost.
-11. **Cancelled completion:** Cancel a booking as learner, then try to complete it as mentor. It must be rejected.
-12. **Rating once:** After completion, switch to learner and submit a 1–5 rating. A second rating is not offered and the service rejects duplicates. Marketplace average/count should update.
-13. **Offer without slots:** In Mentor Desk, remove all slots (or submit without a valid slot). It must be rejected.
-14. **Refresh persistence:** Create an offer, book/cancel/complete a session, add a rating, refresh. Data should remain in the SQLite database.
-15. **Ledger invariant:** Switch through all five members. Every wallet must equal `10 + sum(the member's ledger amounts)`. The Wallet page displays the reconciliation equation.
+The time-adjustment controls are assessment-demo helpers. They change the selected booked session's start time relative to the real current time; they do not alter the real system clock.
 
-## Known limitations
+## Run locally
 
-- This assessment demo has no authentication; anyone with the public URL can switch demo members and perform actions.
-- SQLite is intended for a single app instance. Use PostgreSQL for horizontally scaled production deployment.
-- Vercel uses temporary `/tmp` SQLite storage for this demo. Configure managed PostgreSQL before relying on long-term hosted data.
-- Demo time controls deliberately alter stored slot times. Use Reset Demo to restore the original relative schedule.
-- Sample members, offers and ratings are fictional.
+1. Install Python 3.10 or newer.
+2. Create and activate a virtual environment.
+3. Install dependencies with `pip install -r requirements.txt`.
+4. Run `python app.py`.
+5. Open http://127.0.0.1:5000.
+
+Local development uses `skillswap.db` (SQLite). On Vercel, configure a managed PostgreSQL integration and set `DATABASE_URL` or `POSTGRES_URL` for durable shared data. The app automatically uses PostgreSQL in the Vercel environment when either variable is present.
+
+## Deployment
+
+The repository is connected to Vercel. The public application is:
+
+https://skillswap-peer-skill-exchange-time.vercel.app
+
+This is an assessment demonstration with fictional sample members, not a production identity or payment system. No sign-in is required; anyone with the public URL can switch demo members and perform demo actions.

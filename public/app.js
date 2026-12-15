@@ -19,22 +19,24 @@ function notify(message, ok=true) {
 async function api(path, payload={}) {
   const response = await fetch(path, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const data = await response.json();
+  if (response.status===401) showAuthGate();
   if (!response.ok || !data.ok) throw new Error(data.message || "Something went wrong.");
   return data;
 }
-async function loadState() {
-  const memberId = localStorage.getItem("skillswap_member") || "m1";
-  const response = await fetch(`/api/state?member_id=${encodeURIComponent(memberId)}`);
-  state = await response.json();
-  localStorage.setItem("skillswap_member", state.current_member.id);
-  render();
+function showAuthGate(message="") {
+  $("#authGate").hidden=false; $("#appHeader").hidden=true; $("#appMain").hidden=true;
+  if(message){const n=$("#authNotice");n.textContent=message;n.style.display="block";}
 }
-function memberOptions() {
-  $("#memberSelect").innerHTML = state.members.map(m => `<option value="${m.id}" ${m.id===state.current_member.id?"selected":""}>${escapeHtml(m.name)}</option>`).join("");
+function showApp() { $("#authGate").hidden=true; $("#appHeader").hidden=false; $("#appMain").hidden=false; }
+async function loadState() {
+  const response=await fetch("/api/state");
+  if(response.status===401){state=null;showAuthGate();return;}
+  if(!response.ok) throw new Error("Could not load SkillSwap.");
+  state=await response.json(); showApp(); render();
 }
 function render() {
   if (!state) return;
-  memberOptions();
+  $("#headerMemberName").textContent = state.current_member.name;
   $("#headerBalance").textContent = state.balance;
   $$(".tab").forEach(t => t.classList.toggle("active",t.dataset.view===currentView));
   const view = $("#view");
@@ -118,10 +120,9 @@ function renderMentor() {
       <div class="full"><button class="btn btn-primary" type="submit">Publish offer</button></div>
     </div></form>
   </div>
-  <div class="demo-box"><h3>DEMO TIME CONTROLS</h3><p>Testing tools only. They modify the selected booking's stored slot time; all rules still use the real current clock.</p><p>Use the buttons on a booked session to move its start time for completion and cancellation-refund demonstrations.</p></div>
   <div class="section-head"><div><h3 style="font:800 18px Manrope;margin:0">Learner bookings on your offers</h3><p>Sessions are ordered by start time.</p></div></div>
   ${state.mentor_sessions.length?`<div class="session-list">${state.mentor_sessions.map(s=>`<article class="session-card"><div><div class="offer-top"><span class="status ${s.status}">${s.status}</span><span class="muted" style="font-size:10px">${escapeHtml(s.id)}</span></div><h3>${escapeHtml(s.skill)}</h3><div class="session-detail">Learner: ${escapeHtml(s.learner_name)}<br>${dateTime(s.start_at)} · ${s.cost} credits</div></div>
-  <div class="session-actions">${s.status==="Booked"?`<button class="btn btn-primary btn-small" data-complete="${s.id}">Mark completed</button><div class="demo-actions"><button class="btn btn-outline" data-shift="${s.id}" data-hours="-1">Set 1h ago</button><button class="btn btn-outline" data-shift="${s.id}" data-hours="1">Set 1h ahead</button><button class="btn btn-outline" data-shift="${s.id}" data-hours="5">Set 5h ahead</button></div>`:""}</div></article>`).join("")}</div>`:`<div class="empty"><b>No learner bookings yet</b>When someone books one of your offers, it will appear here.</div>`}`;
+  <div class="session-actions">${s.status==="Booked"?`<button class="btn btn-primary btn-small" data-complete="${s.id}">Mark completed</button>`:""}</div></article>`).join("")}</div>`:`<div class="empty"><b>No learner bookings yet</b>When someone books one of your offers, it will appear here.</div>`}`;
 }
 function bindViewEvents() {
   if (currentView==="marketplace") {
@@ -179,6 +180,17 @@ function exportCsv(){
 }
 
 $$(".tab").forEach(t=>t.addEventListener("click",()=>{currentView=t.dataset.view;selectedOffer=null;render();}));
-$("#memberSelect").addEventListener("change",async e=>{localStorage.setItem("skillswap_member",e.target.value);await loadState();notify(`Switched to ${state.current_member.name}.`,true);});
-$("#resetBtn").addEventListener("click",async()=>{if(!confirm("Reset all SkillSwap demo data? This clears demo bookings, offers and ratings and restores the original sample data."))return;try{const r=await api("/api/reset");localStorage.setItem("skillswap_member","m1");currentView="marketplace";await loadState();notify(r.message,true);}catch(e){notify(e.message,false);}});
-loadState().catch(e=>notify("Could not load SkillSwap. Please refresh the page.",false));
+$("#showSignup").addEventListener("click",()=>{$("#loginForm").hidden=true;$("#signupForm").hidden=false;$("#authNotice").style.display="none";});
+$("#showLogin").addEventListener("click",()=>{$("#signupForm").hidden=true;$("#loginForm").hidden=false;$("#authNotice").style.display="none";});
+$("#loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();const button=e.submitter;button.disabled=true;button.textContent="Signing in...";
+  try{const r=await fetch("/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("#loginEmail").value,password:$("#loginPassword").value})});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.message||"Sign in failed.");await loadState();}
+  catch(err){showAuthGate(err.message);}finally{button.disabled=false;button.textContent="Sign in";}
+});
+$("#signupForm").addEventListener("submit",async e=>{
+  e.preventDefault();const button=e.submitter;button.disabled=true;button.textContent="Creating account...";
+  try{const r=await fetch("/auth/signup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:$("#signupName").value,email:$("#signupEmail").value,password:$("#signupPassword").value})});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.message||"Sign up failed.");if(d.needs_signin){$("#signupForm").hidden=true;$("#loginForm").hidden=false;showAuthGate(d.message);return;}await loadState();}
+  catch(err){showAuthGate(err.message);}finally{button.disabled=false;button.textContent="Create account";}
+});
+$("#logoutBtn").addEventListener("click",async()=>{await fetch("/auth/logout",{method:"POST"});state=null;showAuthGate("You have signed out.");});
+loadState().catch(e=>showAuthGate("Could not load SkillSwap. Please refresh the page."));

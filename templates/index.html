@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102b3f">
+  <title>SkillSwap — Peer Skill Exchange</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="SkillSwap home"><span class="brand-mark">S</span><span>SkillSwap</span></a>
+    <div class="roll">Roll No: <strong>{{ roll_number }}</strong></div>
+    <div class="member-tools">
+      <label for="memberSelect">Member</label>
+      <select id="memberSelect" aria-label="Switch demo member"></select>
+      <span class="header-balance"><span id="headerBalance">10</span> credits</span>
+      <button class="btn btn-quiet btn-small" id="resetBtn">Reset Demo</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div>
+        <p class="eyebrow">PEER-TO-PEER LEARNING, REIMAGINED</p>
+        <h1>Teach what you know.<br><em>Learn what you need.</em></h1>
+        <p class="hero-copy">Exchange skills with your campus community. No money changes hands — just time, knowledge and credits.</p>
+        <div class="hero-meta"><span>✦ 5 demo members</span><span>✦ 10 starting credits</span><span>✦ Fair time exchange</span></div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+        <div class="hero-card card-a"><span class="mini-icon">⌘</span><b>Code together</b><small>Programming</small></div>
+        <div class="hero-card card-b"><span class="mini-icon">✎</span><b>Design better</b><small>Creative skills</small></div>
+        <div class="hero-card card-c"><span class="mini-icon">♫</span><b>Play a new tune</b><small>Music</small></div>
+        <div class="hero-center">↗</div>
+      </div>
+    </section>
+
+    <nav class="tabs" aria-label="Main navigation">
+      <button class="tab active" data-view="marketplace">Marketplace</button>
+      <button class="tab" data-view="wallet">Wallet</button>
+      <button class="tab" data-view="sessions">My Sessions</button>
+      <button class="tab" data-view="mentor">Mentor Desk</button>
+    </nav>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <section id="view" aria-live="polite"></section>
+    <footer><span>SkillSwap</span><span>Teach one hour. Learn one hour. Keep every credit honest.</span><span>Roll No: {{ roll_number }}</span></footer>
+  </main>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

@@ -8,38 +8,16 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=3">
 </head>
 <body>
-  <section id="authGate" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#f4f8f7">
-    <div style="width:min(100%,460px);background:white;border:1px solid #dce7e4;border-radius:22px;padding:32px;box-shadow:0 18px 55px rgba(16,43,63,.10)">
-      <div class="brand" style="margin-bottom:18px"><span class="brand-mark">S</span><span>SkillSwap</span></div>
-      <h1 style="font-size:30px;margin:0 0 8px;color:#102b3f">Welcome to SkillSwap</h1>
-      <p style="color:#60727b;margin:0 0 22px">Sign in or create an account to exchange skills with your campus community.</p>
-      <div id="authNotice" role="status" style="display:none;padding:12px;border-radius:10px;margin-bottom:16px;background:#eef7f5;color:#126f68"></div>
-      <form id="loginForm">
-        <div class="field"><label for="loginEmail">Email</label><input id="loginEmail" type="email" autocomplete="email" required placeholder="you@example.com"></div>
-        <div class="field" style="margin-top:12px"><label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" required></div>
-        <button class="btn btn-primary" style="width:100%;margin-top:18px" type="submit">Sign in</button>
-        <p style="text-align:center;color:#60727b;margin:18px 0 0">New to SkillSwap? <button id="showSignup" type="button" class="btn btn-outline btn-small">Create account</button></p>
-      </form>
-      <form id="signupForm" hidden>
-        <div class="field"><label for="signupName">Full name</label><input id="signupName" maxlength="80" autocomplete="name" required></div>
-        <div class="field" style="margin-top:12px"><label for="signupEmail">Email</label><input id="signupEmail" type="email" autocomplete="email" required placeholder="you@example.com"></div>
-        <div class="field" style="margin-top:12px"><label for="signupPassword">Password (at least 8 characters)</label><input id="signupPassword" type="password" minlength="8" autocomplete="new-password" required></div>
-        <button class="btn btn-primary" style="width:100%;margin-top:18px" type="submit">Create account</button>
-        <p style="text-align:center;color:#60727b;margin:18px 0 0">Already registered? <button id="showLogin" type="button" class="btn btn-outline btn-small">Sign in</button></p>
-      </form>
-    </div>
-  </section>
-  <header class="topbar" id="appHeader" hidden>
+  <header class="topbar" id="appHeader">
     <a class="brand" href="#" aria-label="SkillSwap home"><span class="brand-mark">S</span><span>SkillSwap</span></a>
     <div class="roll">Roll No: <strong>{{ roll_number }}</strong></div>
     <div class="member-tools">
       <span id="headerMemberName" style="color:#d6e3e9;font-weight:700"></span>
       <span class="header-balance"><span id="headerBalance">10</span> credits</span>
-      <button class="btn btn-quiet btn-small" id="logoutBtn">Sign out</button>
     </div>
   </header>
 
-  <main id="appMain" hidden>
+  <main id="appMain">
     <section class="hero">
       <div>
         <p class="eyebrow">PEER-TO-PEER LEARNING, REIMAGINED</p>

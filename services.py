@@ -35,8 +35,8 @@ def parse_dt(value):
 def result(ok, message, **extra):
     return {"ok": ok, "message": message, **extra}
 
-def init_db(conn):
-    conn.executescript("""
+def init_db(conn, postgres=False):
+    schema = """
     CREATE TABLE IF NOT EXISTS members (
       id TEXT PRIMARY KEY, name TEXT NOT NULL, bio TEXT NOT NULL
     );
@@ -69,7 +69,10 @@ def init_db(conn):
     CREATE INDEX IF NOT EXISTS idx_slots_offer ON slots(offer_id);
     CREATE INDEX IF NOT EXISTS idx_bookings_learner ON bookings(learner_id, status);
     CREATE INDEX IF NOT EXISTS idx_bookings_mentor ON bookings(mentor_id, status);
-    """)
+    """
+    if postgres:
+        schema = schema.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "BIGSERIAL PRIMARY KEY")
+    conn.executescript(schema)
     conn.commit()
 
 def _clear_all(conn):
@@ -82,7 +85,7 @@ def _clear_all(conn):
     conn.commit()
 
 def seed_demo_data(conn):
-    if conn.execute("SELECT COUNT(*) FROM members").fetchone()[0]:
+    if conn.execute("SELECT COUNT(*) AS member_count FROM members").fetchone()["member_count"]:
         return
     _seed(conn)
 
@@ -144,8 +147,8 @@ def _seed(conn):
           """INSERT INTO bookings(id,slot_id,offer_id,learner_id,mentor_id,cost,status,created_at,completed_at)
              VALUES(?,?,?,?,?,?,?,?,?)""",
           (bid,slot_id,oid,learner,
-           conn.execute("SELECT mentor_id FROM offers WHERE id=?",(oid,)).fetchone()[0],
-           conn.execute("SELECT cost FROM offers WHERE id=?",(oid,)).fetchone()[0],
+           conn.execute("SELECT mentor_id FROM offers WHERE id=?",(oid,)).fetchone()["mentor_id"],
+           conn.execute("SELECT cost FROM offers WHERE id=?",(oid,)).fetchone()["cost"],
            "Completed",iso(current),iso(current))
         )
         conn.execute("INSERT INTO ratings(booking_id,offer_id,learner_id,score,created_at) VALUES(?,?,?,?,?)",
@@ -279,7 +282,7 @@ def book_slot(conn, learner_id, slot_id):
         conn.commit()
         return result(True,f"Booking confirmed! ID: {booking_id}. New balance: {get_member_balance(conn,learner_id)} credits.",
                       booking_id=booking_id,balance=get_member_balance(conn,learner_id))
-    except sqlite3.Error as exc:
+    except Exception as exc:
         conn.rollback()
         return result(False,f"Booking could not be completed: {exc}")
 
@@ -423,7 +426,7 @@ def shift_booking_time(conn, mentor_id, booking_id, hours_from_now):
     if booking["status"] != "Booked":
         return result(False,"Demo time adjustment is available only for Booked sessions.")
     start = now_utc() + timedelta(hours=hours)
-    end = start + timedelta(minutes=conn.execute("SELECT duration FROM offers WHERE id=?",(booking["offer_id"],)).fetchone()[0])
+    end = start + timedelta(minutes=conn.execute("SELECT duration FROM offers WHERE id=?",(booking["offer_id"],)).fetchone()["duration"])
     conn.execute("UPDATE slots SET start_at=?, end_at=? WHERE id=?",(iso(start),iso(end),booking["sid"]))
     conn.commit()
     return result(True,f"Demo time updated: session now starts {abs(hours):g} hours {'from now' if hours >= 0 else 'ago'}.",start_at=iso(start))

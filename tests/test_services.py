@@ -14,6 +14,7 @@ from services import (
     iso,
     now_utc,
     rate_booking,
+    parse_dt,
     seed_demo_data,
     shift_booking_time,
 )
@@ -182,3 +183,43 @@ def test_booking_and_wallet_survive_database_reopen(tmp_path):
     assert len(state["my_sessions"]) == 3
     assert any(item["id"] == booked["booking_id"] for item in state["my_sessions"])
     reopened.close()
+
+
+def test_one_credit_cancellation_records_zero_refund_ledger_row(conn):
+    booked = book_slot(conn, "m2", "o11-s3")
+    assert booked["ok"] is True
+    assert shift_booking_time(conn, "m1", booked["booking_id"], 1)["ok"] is True
+
+    cancelled = cancel_booking(conn, "m2", booked["booking_id"])
+    assert cancelled["ok"] is True
+    assert cancelled["refund"] == 0
+    row = conn.execute(
+        "SELECT type, amount FROM ledger WHERE member_id=? AND booking_id=? AND type='Refund'",
+        ("m2", booked["booking_id"]),
+    ).fetchone()
+    assert row is not None
+    assert row["amount"] == 0
+
+
+def test_seed_slots_cover_seven_days_and_o12_remains_fully_booked(conn):
+    state = get_state(conn, "m1")
+    offers = {offer["id"]: offer for offer in state["offers"]}
+    assert len(offers["o1"]["slots"]) == 6
+    assert len(offers["o14"]["slots"]) == 4
+    assert offers["o12"]["open_slots"] == 0
+    latest = max(offers["o1"]["slots"], key=lambda slot: slot["start_at"])
+    assert (parse_dt(latest["start_at"]) - now_utc()).total_seconds() > 5 * 24 * 3600
+    assert isinstance(offers["o1"]["avg_rating"], float)
+
+
+def test_invalid_completion_and_offer_creation_are_rejected(conn):
+    booked = book_slot(conn, "m2", "o1-s3")
+    assert booked["ok"] is True
+    early = complete_booking(conn, "m1", booked["booking_id"])
+    assert early["ok"] is False
+
+    invalid_offer = create_offer(conn, "m2", {
+        "title": "", "category": "Programming", "level": "Beginner",
+        "duration": 30, "cost": 2, "slots": [],
+    })
+    assert invalid_offer["ok"] is False

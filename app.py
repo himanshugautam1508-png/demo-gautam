@@ -136,6 +136,12 @@ def index():
         sql += " AND o.level=?"; args.append(level)
     order = {"cost":"o.cost ASC","rating":"COALESCE(rating,0) DESC","title":"o.title ASC"}.get(sort,"COALESCE(rating,0) DESC")
     offers = con.execute(sql+" ORDER BY "+order, args).fetchall()
+    slots_by_offer = {}
+    for offer in offers:
+        slots_by_offer[offer["id"]] = con.execute("""SELECT s.id,s.starts_at FROM slots s
+            WHERE s.offer_id=? AND s.starts_at>? AND NOT EXISTS
+            (SELECT 1 FROM bookings b WHERE b.slot_id=s.id AND b.status IN ('Booked','Completed'))
+            ORDER BY s.starts_at""", (offer["id"], now().isoformat())).fetchall()
     categories = [r["category"] for r in con.execute("SELECT DISTINCT category FROM offers ORDER BY category")]
     wallet = balance(con, member_id)
     ledger = con.execute("SELECT * FROM ledger WHERE member_id=? ORDER BY id DESC LIMIT 12",(member_id,)).fetchall()
@@ -149,7 +155,7 @@ def index():
         WHERE b.mentor_id=? ORDER BY b.starts_at""",(member_id,)).fetchall()
     con.close()
     return render_template("index.html", members=members, current=current, offers=offers,
-        categories=categories, wallet=wallet, ledger=ledger, sessions=sessions,
+        categories=categories, slots_by_offer=slots_by_offer, wallet=wallet, ledger=ledger, sessions=sessions,
         mentor_bookings=mentor_bookings, q=q, category=category, level=level, sort=sort,
         now=now().isoformat())
 

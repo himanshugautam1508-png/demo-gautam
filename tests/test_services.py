@@ -31,7 +31,7 @@ def conn():
 
 
 def test_successful_booking_debits_wallet_and_writes_ledger(conn):
-    result = book_slot(conn, "m2", "o1-s1")
+    result = book_slot(conn, "m2", "o1-s3")
 
     assert result["ok"] is True
     assert result["balance"] == 7
@@ -44,15 +44,15 @@ def test_successful_booking_debits_wallet_and_writes_ledger(conn):
 
 
 def test_own_offer_is_blocked(conn):
-    result = book_slot(conn, "m1", "o1-s1")
+    result = book_slot(conn, "m1", "o1-s3")
     assert result["ok"] is False
     assert "own offer" in result["message"].lower()
     assert get_member_balance(conn, "m1") == 10
 
 
 def test_taken_slot_is_blocked_for_second_learner(conn):
-    first = book_slot(conn, "m2", "o1-s1")
-    second = book_slot(conn, "m3", "o1-s1")
+    first = book_slot(conn, "m2", "o1-s3")
+    second = book_slot(conn, "m3", "o1-s3")
 
     assert first["ok"] is True
     assert second["ok"] is False
@@ -61,9 +61,9 @@ def test_taken_slot_is_blocked_for_second_learner(conn):
 
 
 def test_insufficient_credits_are_blocked(conn):
-    assert book_slot(conn, "m2", "o1-s1")["ok"] is True
-    assert book_slot(conn, "m2", "o1-s2")["ok"] is True
-    result = book_slot(conn, "m2", "o8-s3")
+    assert book_slot(conn, "m2", "o1-s3")["ok"] is True
+    assert book_slot(conn, "m2", "o1-s4")["ok"] is True
+    result = book_slot(conn, "m2", "o8-s1")
 
     assert result["ok"] is False
     assert "not enough credits" in result["message"].lower()
@@ -93,8 +93,8 @@ def test_three_active_booking_limit_is_enforced(conn):
 
 
 def test_overlapping_session_is_blocked(conn):
-    first = book_slot(conn, "m2", "o1-s1")
-    overlapping = book_slot(conn, "m2", "o2-s1")
+    first = book_slot(conn, "m2", "o2-s1")
+    overlapping = book_slot(conn, "m2", "o3-s1")
 
     assert first["ok"] is True
     assert overlapping["ok"] is False
@@ -107,18 +107,18 @@ def test_past_slot_is_blocked(conn):
     past_end = iso(now_utc() - timedelta(minutes=30))
     conn.execute(
         "UPDATE slots SET start_at=?, end_at=? WHERE id=?",
-        (past_start, past_end, "o1-s1"),
+        (past_start, past_end, "o1-s3"),
     )
     conn.commit()
 
-    result = book_slot(conn, "m2", "o1-s1")
+    result = book_slot(conn, "m2", "o1-s3")
     assert result["ok"] is False
     assert "past" in result["message"].lower()
     assert get_member_balance(conn, "m2") == 10
 
 
 def test_cancellation_with_more_than_two_hours_remaining_refunds_fully(conn):
-    booked = book_slot(conn, "m2", "o1-s1")
+    booked = book_slot(conn, "m2", "o1-s3")
     assert booked["ok"] is True
     assert shift_booking_time(conn, "m1", booked["booking_id"], 5)["ok"] is True
 
@@ -133,7 +133,7 @@ def test_cancellation_with_more_than_two_hours_remaining_refunds_fully(conn):
 
 
 def test_cancellation_within_two_hours_refunds_half_rounded_down(conn):
-    booked = book_slot(conn, "m2", "o1-s1")
+    booked = book_slot(conn, "m2", "o1-s3")
     assert booked["ok"] is True
     assert shift_booking_time(conn, "m1", booked["booking_id"], 1)["ok"] is True
 
@@ -146,7 +146,7 @@ def test_cancellation_within_two_hours_refunds_half_rounded_down(conn):
 
 
 def test_completion_awards_mentor_once_and_rating_is_limited_to_one(conn):
-    booked = book_slot(conn, "m2", "o1-s1")
+    booked = book_slot(conn, "m2", "o1-s3")
     assert booked["ok"] is True
     assert shift_booking_time(conn, "m1", booked["booking_id"], -1)["ok"] is True
 
@@ -168,7 +168,7 @@ def test_booking_and_wallet_survive_database_reopen(tmp_path):
     first_connection.execute("PRAGMA foreign_keys = ON")
     init_db(first_connection)
     seed_demo_data(first_connection)
-    booked = book_slot(first_connection, "m2", "o1-s1")
+    booked = book_slot(first_connection, "m2", "o1-s3")
     first_connection.close()
 
     reopened = sqlite3.connect(db_path)

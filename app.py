@@ -4,8 +4,6 @@ import os
 import sqlite3
 from contextlib import closing
 
-import secrets
-
 IS_POSTGRES = bool(os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL")) and bool(os.environ.get("VERCEL"))
 if IS_POSTGRES:
     import psycopg
@@ -17,7 +15,7 @@ from flask import Flask, g, jsonify, make_response, redirect, render_template, r
 from services import (
     init_db, seed_demo_data, get_state, book_slot, cancel_booking,
     complete_booking, rate_booking, create_offer, shift_booking_time,
-    reset_demo, get_member_balance, ensure_member
+    reset_demo, get_member_balance, MEMBERS
 )
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -49,17 +47,15 @@ def canonicalize_vercel_host():
 
 
 @app.before_request
-def assign_guest_member():
-    """Give each browser a persistent anonymous SkillSwap profile."""
+def assign_demo_member():
+    """Use a pre-made fictional member; no account or sign-in is required."""
     if request.path.startswith("/api/") and request.path != "/api/health":
-        guest_id = session.get("guest_id")
-        if not guest_id:
-            guest_id = "guest-" + secrets.token_hex(12)
-            session["guest_id"] = guest_id
-            session.permanent = True
-        g.member_id = guest_id
-        with closing(db()) as conn:
-            ensure_member(conn, guest_id, f"Guest {guest_id[-4:]}")
+        member_id = session.get("member_id", "m1")
+        valid_ids = {member[0] for member in MEMBERS}
+        if member_id not in valid_ids:
+            member_id = "m1"
+            session["member_id"] = member_id
+        g.member_id = member_id
 
 
 
@@ -134,14 +130,32 @@ def api_create_offer():
         return jsonify(result), (200 if result["ok"] else 400)
 
 
+@app.post("/api/member")
+def api_switch_member():
+    data = request.get_json(silent=True) or {}
+    member_id = str(data.get("member_id") or "")
+    valid_ids = {member[0] for member in MEMBERS}
+    if member_id not in valid_ids:
+        return jsonify({"ok": False, "message": "Choose one of the available demo members."}), 400
+    session["member_id"] = member_id
+    session.permanent = True
+    g.member_id = member_id
+    return jsonify({"ok": True, "message": "Demo member switched."})
+
+
 @app.post("/api/demo/shift")
 def api_demo_shift():
-    return jsonify({"ok": False, "message": "Demo time controls are disabled for signed-in accounts."}), 403
+    data = request.get_json(silent=True) or {}
+    with closing(db()) as conn:
+        result = shift_booking_time(conn, g.member_id, data.get("booking_id"), data.get("hours_from_now"))
+        return jsonify(result), (200 if result["ok"] else 400)
 
 
 @app.post("/api/reset")
 def api_reset():
-    return jsonify({"ok": False, "message": "Demo reset is disabled on the live app."}), 403
+    with closing(db()) as conn:
+        result = reset_demo(conn)
+        return jsonify(result), (200 if result["ok"] else 400)
 
 
 @app.get("/api/health")

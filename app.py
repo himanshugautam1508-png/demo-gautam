@@ -13,7 +13,7 @@ if IS_POSTGRES:
     from psycopg.rows import dict_row
     from db_compat import PostgresConnection
 
-from flask import Flask, g, jsonify, make_response, render_template, request, session
+from flask import Flask, g, jsonify, make_response, redirect, render_template, request, session
 
 from services import (
     init_db, seed_demo_data, get_state, book_slot, cancel_booking,
@@ -193,6 +193,15 @@ def auth_logout():
     response = make_response(jsonify({"ok": True}))
     response.delete_cookie("skillswap_auth", path="/")
     return response
+
+
+@app.before_request
+def canonicalize_vercel_host():
+    canonical_host = "skillswap-peer-skill-exchange-time.vercel.app"
+    current_host = request.host.split(":")[0].lower()
+    if os.environ.get("VERCEL") and current_host.endswith(".vercel.app") and current_host != canonical_host:
+        path = request.full_path if request.query_string else request.path
+        return redirect(f"https://{canonical_host}{path}", code=308)
 
 
 @app.before_request

@@ -69,6 +69,14 @@ def init_db(conn, postgres=False):
     CREATE INDEX IF NOT EXISTS idx_slots_offer ON slots(offer_id);
     CREATE INDEX IF NOT EXISTS idx_bookings_learner ON bookings(learner_id, status);
     CREATE INDEX IF NOT EXISTS idx_bookings_mentor ON bookings(mentor_id, status);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_active_booking_per_slot
+      ON bookings(slot_id) WHERE status != 'Cancelled';
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_booking_debit_once
+      ON ledger(member_id, booking_id) WHERE type = 'Booking';
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_booking_refund_once
+      ON ledger(member_id, booking_id) WHERE type = 'Refund';
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_booking_earning_once
+      ON ledger(member_id, booking_id) WHERE type = 'Earning';
     """
     if postgres:
         schema = schema.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "BIGSERIAL PRIMARY KEY")
@@ -326,7 +334,7 @@ def cancel_booking(conn, member_id, booking_id):
         conn.commit()
         return result(True,f"Session cancelled. Refund: {refund} credits. The slot is available again.",
                       refund=refund,balance=get_member_balance(conn,member_id))
-    except sqlite3.Error as exc:
+    except Exception as exc:
         conn.rollback(); return result(False,f"Cancellation failed: {exc}")
 
 def complete_booking(conn, mentor_id, booking_id):
@@ -357,7 +365,7 @@ def complete_booking(conn, mentor_id, booking_id):
         conn.commit()
         return result(True,f"Session completed. You earned {booking['cost']} credits.",
                       balance=get_member_balance(conn,mentor_id))
-    except sqlite3.Error as exc:
+    except Exception as exc:
         conn.rollback(); return result(False,f"Completion failed: {exc}")
 
 def rate_booking(conn, learner_id, booking_id, rating):
@@ -376,10 +384,14 @@ def rate_booking(conn, learner_id, booking_id, rating):
         return result(False,"You can rate a session only after it is completed.")
     if conn.execute("SELECT 1 FROM ratings WHERE booking_id=?",(booking_id,)).fetchone():
         return result(False,"You have already rated this session. Only one rating is allowed.")
-    conn.execute("INSERT INTO ratings(booking_id,offer_id,learner_id,score,created_at) VALUES(?,?,?,?,?)",
-                 (booking_id,booking["offer_id"],learner_id,score,iso(now_utc())))
-    conn.commit()
-    return result(True,"Thanks! Your rating has been saved.")
+    try:
+        conn.execute("INSERT INTO ratings(booking_id,offer_id,learner_id,score,created_at) VALUES(?,?,?,?,?)",
+                     (booking_id,booking["offer_id"],learner_id,score,iso(now_utc())))
+        conn.commit()
+        return result(True,"Thanks! Your rating has been saved.")
+    except Exception:
+        conn.rollback()
+        return result(False,"You have already rated this session. Only one rating is allowed.")
 
 def create_offer(conn, member_id, data):
     title = str(data.get("title") or "").strip()

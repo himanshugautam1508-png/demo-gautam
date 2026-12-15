@@ -8,6 +8,8 @@ class PostgresConnection:
         return self.raw.execute(statement, params or ())
 
     def executescript(self, script):
+        # Serialize cold-start schema creation across simultaneous serverless instances.
+        self.raw.execute("SELECT pg_advisory_xact_lock(731904221)")
         for statement in script.split(";"):
             statement = statement.strip()
             if statement:

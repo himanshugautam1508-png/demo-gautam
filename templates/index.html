@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#102b3f">
   <title>SkillSwap — Peer Skill Exchange</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2">
 </head>
 <body>
   <header class="topbar">
@@ -48,6 +48,6 @@
     <footer><span>SkillSwap</span><span>Teach one hour. Learn one hour. Keep every credit honest.</span><span>Roll No: {{ roll_number }}</span></footer>
   </main>
 
-  <script src="{{ url_for('static', filename='app.js') }}"></script>
+  <script src="{{ url_for('static', filename='app.js') }}?v=2"></script>
 </body>
 </html>

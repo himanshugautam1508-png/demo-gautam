@@ -184,7 +184,7 @@ def get_state(conn, member_id):
     if not member:
         member = conn.execute("SELECT * FROM members WHERE id='m1'").fetchone()
         member_id = "m1"
-    members = [dict(x) for x in conn.execute("SELECT id,name,bio FROM members ORDER BY name")]
+    members = [dict(x) for x in conn.execute("SELECT id,name,bio FROM members WHERE id IN ('m1','m2','m3','m4','m5') ORDER BY name")]
     offers = []
     for row in conn.execute("""
       SELECT o.*, m.name AS mentor_name,

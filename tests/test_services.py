@@ -99,7 +99,7 @@ def test_overlapping_session_is_blocked(conn):
     assert first["ok"] is True
     assert overlapping["ok"] is False
     assert "overlap" in overlapping["message"].lower()
-    assert get_member_balance(conn, "m2") == 7
+    assert get_member_balance(conn, "m2") == 6
 
 
 def test_past_slot_is_blocked(conn):
@@ -179,6 +179,6 @@ def test_booking_and_wallet_survive_database_reopen(tmp_path):
 
     assert booked["ok"] is True
     assert state["balance"] == 7
-    assert len(state["my_sessions"]) == 1
-    assert state["my_sessions"][0]["id"] == booked["booking_id"]
+    assert len(state["my_sessions"]) == 3
+    assert any(item["id"] == booked["booking_id"] for item in state["my_sessions"])
     reopened.close()

@@ -208,7 +208,14 @@ $("#signupForm").addEventListener("submit",async e=>{
     const d=await authRequest("/auth/signup",{name:$("#signupName").value,email:$("#signupEmail").value,password:$("#signupPassword").value});
     if(d.needs_signin){$("#signupForm").hidden=true;$("#loginForm").hidden=false;showAuthGate(d.message);return;}
     await loadState();
-  } catch(err) {showAuthGate(err.message||"Could not create account. Please try again.");}
+  } catch(err) {
+    const message=err.message||"Could not create account. Please try again.";
+    if (/already exists|already registered|user already/i.test(message)) {
+      $("#loginEmail").value=$("#signupEmail").value.trim();
+      $("#signupForm").hidden=true; $("#loginForm").hidden=false;
+      showAuthGate("This email already has a SkillSwap account. Sign in below using the same email and the password you created.");
+    } else showAuthGate(message);
+  }
   finally {button.disabled=false;button.textContent="Create account";}
 });
 $("#logoutBtn").addEventListener("click",async()=>{await fetch("/auth/logout",{method:"POST"});state=null;showAuthGate("You have signed out.");});

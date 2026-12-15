@@ -52,16 +52,10 @@
           {% if o.open_slots==0 %}<button class="button disabled" disabled>Fully booked</button>
           {% elif o.mentor_id==current.id %}<button class="button disabled" disabled>Your offer</button>
           {% else %}
-          <form method="post" action="{{url_for('book',slot_id=0)}}" class="book-form">
+          <form method="post" action="#" class="slot-booker" onsubmit="this.action='/book/'+this.slot_id.value">
             <input type="hidden" name="member_id" value="{{current.id}}">
-            <select name="slot_id" aria-label="Choose slot" required>
-              {% for s in [] %}<option>{{s}}</option>{% endfor %}
-            </select>
-          </form>
-          <form method="post" action="/book-slot-placeholder" class="slot-booker">
-            <input type="hidden" name="member_id" value="{{current.id}}">
-            <select name="slot_id" required>
-              {% for s in [] %}<option value="{{s.id}}">{{s.starts_at}}</option>{% endfor %}
+            <select name="slot_id" required aria-label="Choose a time slot">
+              {% for s in slots_by_offer[o.id] %}<option value="{{s.id}}">{{s.starts_at[:16].replace('T',' ')}}</option>{% endfor %}
             </select>
             <button class="button">Book</button>
           </form>
@@ -106,17 +100,5 @@
   </section>
   <footer><strong>SkillSwap</strong><span>Teach one hour. Learn one hour. Keep every credit honest.</span><form method="post" action="{{url_for('reset')}}" onsubmit="return confirm('Reset all demo data?')"><button class="text-button">Reset demo data</button></form></footer>
 </main>
-<script>
-document.querySelectorAll('.slot-booker').forEach(form => {
-  form.addEventListener('submit', e => {
-    e.preventDefault();
-    const slot = form.querySelector('[name="slot_id"]').value;
-    if (slot) {
-      const action = form.dataset.action;
-      form.action = '/book/' + slot;
-      form.submit();
-    }
-  });
-});
-</script>
+
 </body></html>

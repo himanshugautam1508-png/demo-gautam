@@ -29,7 +29,11 @@ async function loadState() {
 }
 function render() {
   if (!state) return;
-  if ($("#headerMemberName")) $("#headerMemberName").textContent = state.current_member.name;
+  const memberSwitcher = $("#memberSwitcher");
+  if (memberSwitcher) {
+    memberSwitcher.innerHTML = state.members.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`).join("");
+    memberSwitcher.value = state.current_member.id;
+  }
   $("#headerBalance").textContent = state.balance;
   $$(".tab").forEach(t => t.classList.toggle("active",t.dataset.view===currentView));
   const view = $("#view");
@@ -115,7 +119,7 @@ function renderMentor() {
   </div>
   <div class="section-head"><div><h3 style="font:800 18px Manrope;margin:0">Learner bookings on your offers</h3><p>Sessions are ordered by start time.</p></div></div>
   ${state.mentor_sessions.length?`<div class="session-list">${state.mentor_sessions.map(s=>`<article class="session-card"><div><div class="offer-top"><span class="status ${s.status}">${s.status}</span><span class="muted" style="font-size:10px">${escapeHtml(s.id)}</span></div><h3>${escapeHtml(s.skill)}</h3><div class="session-detail">Learner: ${escapeHtml(s.learner_name)}<br>${dateTime(s.start_at)} · ${s.cost} credits</div></div>
-  <div class="session-actions">${s.status==="Booked"?`<button class="btn btn-primary btn-small" data-complete="${s.id}">Mark completed</button>`:""}</div></article>`).join("")}</div>`:`<div class="empty"><b>No learner bookings yet</b>When someone books one of your offers, it will appear here.</div>`}`;
+  <div class="session-actions">${s.status==="Booked"?`<button class="btn btn-primary btn-small" data-complete="${s.id}">Mark completed</button><div class="demo-actions"><button class="btn btn-outline btn-small" data-shift="${s.id}" data-hours="5">Set +5h (full refund)</button><button class="btn btn-outline btn-small" data-shift="${s.id}" data-hours="1">Set +1h (half refund)</button><button class="btn btn-outline btn-small" data-shift="${s.id}" data-hours="-1">Set -1h (completion)</button></div>`:""}</div></article>`).join("")}</div>`:`<div class="empty"><b>No learner bookings yet</b>When someone books one of your offers, it will appear here.</div>`}`;
 }
 function bindViewEvents() {
   if (currentView==="marketplace") {
@@ -124,6 +128,27 @@ function bindViewEvents() {
   }
   $("#exportCsv")?.addEventListener("click",exportCsv);
   $("#offerForm")?.addEventListener("submit",submitOffer);
+  $("#memberSwitcher")?.addEventListener("change", async e => {
+    try {
+      await api("/api/member", {member_id:e.target.value});
+      await loadState();
+      notify(`Switched to ${state.current_member.name}.`, true);
+    } catch (err) {
+      notify(err.message, false);
+      await loadState();
+    }
+  });
+  $("#resetDemo")?.addEventListener("click", async () => {
+    if (!confirm("Reset all demo members, bookings, offers, ratings and wallets to the original sample data? This cannot be undone.")) return;
+    try {
+      const r = await api("/api/reset");
+      currentView = "marketplace";
+      await loadState();
+      notify(r.message, true);
+    } catch (err) {
+      notify(err.message, false);
+    }
+  });
   $("#addSlot")?.addEventListener("click",()=>{
     const row=document.createElement("div"); row.className="slot-input-row";
     row.innerHTML='<input type="datetime-local" class="offer-slot" required><button type="button" class="btn btn-outline btn-small remove-slot">Remove</button>';

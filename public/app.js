@@ -150,7 +150,7 @@ function bindViewEvents() {
     } catch (err) {
       notify(err.message, false);
     }
-  });
+  };
   $("#addSlot")?.addEventListener("click",()=>{
     const row=document.createElement("div"); row.className="slot-input-row";
     row.innerHTML='<input type="datetime-local" class="offer-slot" required><button type="button" class="btn btn-outline btn-small remove-slot">Remove</button>';
